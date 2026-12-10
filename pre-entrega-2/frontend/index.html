@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-Entrega 2 — Cliente LLM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fondo decorativo animado -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <main class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✦</div>
+        <div>
+          <h1>Cliente LLM Unificado</h1>
+          <p class="subtitle">Consultá OpenAI, Anthropic o Mock desde una interfaz web</p>
+        </div>
+      </div>
+
+      <div class="status-pill" id="status-pill" title="Estado del servidor">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Conectando...</span>
+      </div>
+    </header>
+
+    <section class="split-layout">
+      <!-- Mitad izquierda: controles, pregunta, carga y errores -->
+      <div class="card panel-left">
+        <!-- Barra de controles -->
+        <div class="controls-bar">
+          <div class="control-group">
+            <label for="provider-select">Proveedor</label>
+            <select id="provider-select" aria-label="Seleccionar proveedor LLM">
+              <option value="">Según .env</option>
+              <option value="mock">Mock (local)</option>
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label>Modo de respuesta</label>
+            <div class="mode-toggle" role="group" aria-label="Modo de respuesta">
+              <button type="button" class="mode-btn active" data-mode="stream" id="mode-stream">
+                ⚡ Streaming
+              </button>
+              <button type="button" class="mode-btn" data-mode="normal" id="mode-normal">
+                📦 Normal
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Configuración avanzada (System Prompt, Temperatura, Max Tokens) -->
+        <details class="advanced-panel" id="advanced-panel">
+          <summary class="advanced-summary">
+            <span>⚙️ Configuración avanzada</span>
+            <span class="advanced-badge" id="advanced-badge">temp 0.7 · 1024 tok</span>
+          </summary>
+
+          <div class="advanced-body">
+            <div class="control-group">
+              <div class="section-header">
+                <label for="system-input">System Prompt (rol del asistente)</label>
+                <button type="button" id="clear-system-btn" class="link-btn hidden">Quitar</button>
+              </div>
+              <textarea
+                id="system-input"
+                rows="2"
+                placeholder="Ej: Sos un profesor experto en Python que explica con ejemplos claros..."
+              ></textarea>
+              <div class="chips preset-chips" aria-label="Roles predefinidos">
+                <button type="button" class="chip preset-chip" data-system="Sos un tutor experto en Python e IA. Explicás de forma clara, didáctica y con ejemplos breves de código.">
+                  Tutor Python
+                </button>
+                <button type="button" class="chip preset-chip" data-system="Sos un senior code reviewer. Señalá bugs, riesgos de seguridad y mejoras concretas con ejemplos.">
+                  Code Reviewer
+                </button>
+                <button type="button" class="chip preset-chip" data-system="Respondé de forma ultra concisa, directa y en viñetas breves sin rodeos.">
+                  Conciso
+                </button>
+                <button type="button" class="chip preset-chip" data-system="Sos un traductor técnico profesional entre español e inglés. Preservá la terminología de programación.">
+                  Traductor ES↔EN
+                </button>
+              </div>
+            </div>
+
+            <div class="sliders-grid">
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="temp-slider">Temperatura</label>
+                  <span class="slider-value" id="temp-value">0.7</span>
+                </div>
+                <input type="range" id="temp-slider" min="0" max="1" step="0.1" value="0.7" />
+                <div class="slider-hints">
+                  <span>Preciso (0.0)</span>
+                  <span>Creativo (1.0)</span>
+                </div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="tokens-slider">Max tokens</label>
+                  <span class="slider-value" id="tokens-value">1024</span>
+                </div>
+                <input type="range" id="tokens-slider" min="128" max="4096" step="128" value="1024" />
+                <div class="slider-hints">
+                  <span>Breve (128)</span>
+                  <span>Extenso (4096)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Entrada de pregunta -->
+        <form id="prompt-form" class="io-section prompt-section" novalidate>
+          <div class="section-header">
+            <label for="prompt-input" class="section-label">Tu pregunta</label>
+            <div class="header-actions">
+              <input
+                type="file"
+                id="file-input"
+                class="hidden"
+                accept=".txt,.md,.py,.js,.ts,.html,.css,.json,.csv,.yaml,.yml,.sql,.log"
+              />
+              <button type="button" id="attach-btn" class="btn-mini" title="Adjuntar archivo de texto o código (máx. 100 KB)">
+                📎 Adjuntar archivo
+              </button>
+              <span class="char-counter" id="char-counter">0 caracteres</span>
+            </div>
+          </div>
+
+          <!-- Archivo adjunto activo -->
+          <div id="attachment-bar" class="attachment-bar hidden">
+            <div class="attachment-info">
+              <span aria-hidden="true">📄</span>
+              <span id="attachment-name" class="attachment-name"></span>
+              <span id="attachment-size" class="attachment-size"></span>
+            </div>
+            <button type="button" id="remove-attachment-btn" class="btn-icon" aria-label="Quitar archivo adjunto">✕</button>
+          </div>
+
+          <div class="input-wrapper" id="input-wrapper">
+            <textarea
+              id="prompt-input"
+              rows="5"
+              placeholder="Escribí tu pregunta o arrastrá un archivo aquí... (Ctrl + Enter para enviar)"
+              autocomplete="off"
+            ></textarea>
+          </div>
+
+          <!-- Sugerencias rápidas -->
+          <div class="chips" aria-label="Preguntas de ejemplo">
+            <button type="button" class="chip" data-prompt="¿Qué es la entropía?">
+              ¿Qué es la entropía?
+            </button>
+            <button type="button" class="chip" data-prompt="Explicá en 3 puntos qué es async/await en Python.">
+              Async/await en Python
+            </button>
+            <button type="button" class="chip" data-prompt="Dame 3 buenas prácticas para escribir mejores prompts.">
+              Tips de prompting
+            </button>
+          </div>
+
+          <!-- Acciones -->
+          <div class="actions">
+            <button type="button" id="clear-btn" class="btn btn-ghost">
+              Limpiar
+            </button>
+            <div class="actions-right">
+              <button type="button" id="cancel-btn" class="btn btn-danger hidden">
+                Detener
+              </button>
+              <button type="submit" id="send-btn" class="btn btn-primary">
+                <span class="btn-spinner hidden" id="btn-spinner" aria-hidden="true"></span>
+                <span id="send-btn-text">Preguntar</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Barra de carga animada -->
+        <div id="loading-panel" class="loading-panel hidden" role="status" aria-live="polite">
+          <div class="progress-track">
+            <div class="progress-bar"></div>
+          </div>
+          <div class="loading-info">
+            <div class="typing-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span id="loading-text">Consultando al modelo...</span>
+          </div>
+        </div>
+
+        <!-- Banner de error -->
+        <div id="error-banner" class="error-banner hidden" role="alert" aria-live="assertive">
+          <div class="error-icon" aria-hidden="true">!</div>
+          <div class="error-body">
+            <div class="error-title-row">
+              <span class="error-badge" id="error-badge">Error</span>
+              <strong id="error-title">No se pudo completar la consulta</strong>
+            </div>
+            <p id="error-message" class="error-message"></p>
+          </div>
+          <div class="error-actions">
+            <button type="button" id="retry-btn" class="btn-mini">Reintentar</button>
+            <button type="button" id="dismiss-error-btn" class="btn-icon" aria-label="Cerrar error">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mitad derecha: historial y respuestas con Markdown -->
+      <div class="card panel-right">
+        <div class="io-section output-section">
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-label">Conversación</span>
+              <span class="turn-badge" id="turn-badge">0 mensajes</span>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="copy-btn" class="btn-mini hidden" title="Copiar última respuesta">
+                📋 Copiar última
+              </button>
+              <button type="button" id="new-chat-btn" class="btn-mini btn-mini-accent hidden" title="Iniciar nueva conversación">
+                ↺ Nueva
+              </button>
+            </div>
+          </div>
+
+          <div class="output-wrapper" id="output-wrapper">
+            <div class="chat-feed" id="chat-feed" aria-live="polite">
+              <div class="empty-state" id="empty-state">
+                <div class="empty-icon" aria-hidden="true">💬</div>
+                <p>Las respuestas del modelo aparecerán aquí con formato <strong>Markdown</strong> y memoria multi-turno.</p>
+                <span class="empty-hint">Podés hacer preguntas de seguimiento y el modelo recordará la charla.</span>
+              </div>
+            </div>
+
+            <div class="skeleton-overlay hidden" id="skeleton-overlay" aria-hidden="true">
+              <div class="skeleton-line w-90"></div>
+              <div class="skeleton-line w-75"></div>
+              <div class="skeleton-line w-60"></div>
+            </div>
+          </div>
+
+          <div class="meta-bar hidden" id="meta-bar">
+            <span class="meta-pill" id="meta-provider"></span>
+            <span class="meta-pill" id="meta-model"></span>
+            <span class="meta-pill hidden" id="meta-tokens"></span>
+            <span class="meta-pill" id="meta-time"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Pre-entrega 2 · AI Engineering Módulo 1
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
