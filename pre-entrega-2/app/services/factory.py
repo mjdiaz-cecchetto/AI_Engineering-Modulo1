@@ -28,6 +28,14 @@ class ClienteConReintentos(ClienteLLM):
         self._espera_base = espera_base
         self.proveedor = cliente.proveedor
 
+    @property
+    def ultimo_uso(self):
+        return self._cliente.ultimo_uso
+
+    @property
+    def ultimo_modelo(self):
+        return self._cliente.ultimo_modelo
+
     async def generar(self, solicitud: SolicitudLLM) -> RespuestaLLM:
         for intento in range(1, self._max_reintentos + 1):
             try:

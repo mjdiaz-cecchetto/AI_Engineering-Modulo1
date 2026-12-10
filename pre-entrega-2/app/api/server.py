@@ -250,7 +250,18 @@ class LLMRequestHandler(BaseHTTPRequestHandler):
             enviar_evento({"meta": {"proveedor": cliente.proveedor}})
             async for fragmento in cliente.generar_stream(solicitud):
                 enviar_evento({"chunk": fragmento})
-            enviar_evento({"done": True})
+            uso = cliente.ultimo_uso
+            evento_final: dict[str, Any] = {
+                "done": True,
+                "modelo": cliente.ultimo_modelo,
+            }
+            if uso is not None:
+                evento_final["uso"] = {
+                    "input_tokens": uso.input_tokens,
+                    "output_tokens": uso.output_tokens,
+                    "total_tokens": uso.total_tokens,
+                }
+            enviar_evento(evento_final)
 
         try:
             asyncio.run(ejecutar_stream())

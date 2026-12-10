@@ -86,9 +86,22 @@ class ClienteOpenAI(ClienteLLM):
 
     async def generar_stream(self, solicitud: SolicitudLLM) -> AsyncIterator[str]:
         params = self._preparar_parametros(solicitud)
+        self.ultimo_uso = None
+        self.ultimo_modelo = params["model"]
         try:
-            stream = await self._client.chat.completions.create(**params, stream=True)
+            stream = await self._client.chat.completions.create(
+                **params,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
             async for chunk in stream:
+                if getattr(chunk, "model", None):
+                    self.ultimo_modelo = chunk.model
+                if getattr(chunk, "usage", None):
+                    self.ultimo_uso = UsoTokens(
+                        input_tokens=chunk.usage.prompt_tokens,
+                        output_tokens=chunk.usage.completion_tokens,
+                    )
                 if chunk.choices and chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
         except openai.APIError as exc:

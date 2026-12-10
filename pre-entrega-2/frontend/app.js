@@ -595,6 +595,8 @@ async function ejecutarNormal(payload, userTurnRecord, retryContext, userEl, sta
 async function ejecutarStreaming(payload, userTurnRecord, retryContext, userEl, startTime, isFirstTurn) {
   setLoading(true, "Conectando en modo streaming...", isFirstTurn);
   let proveedorActivo = payload.provider || defaultConfig.provider;
+  let modeloActivo = null;
+  let usoFinal = null;
   let acumulado = "";
   let assistantEl = null;
   let assistantBody = null;
@@ -650,6 +652,10 @@ async function ejecutarStreaming(payload, userTurnRecord, retryContext, userEl, 
           assistantBody.innerHTML = renderMarkdown(acumulado, true);
           chatFeed.scrollTop = chatFeed.scrollHeight;
         }
+        if (parsed.done) {
+          if (parsed.modelo) modeloActivo = parsed.modelo;
+          if (parsed.uso) usoFinal = parsed.uso;
+        }
         if (parsed.error) {
           if (!acumulado) {
             userEl.remove();
@@ -679,7 +685,8 @@ async function ejecutarStreaming(payload, userTurnRecord, retryContext, userEl, 
     actualizarContadoresHistorial();
     mostrarMeta({
       proveedor: proveedorActivo,
-      modelo: proveedorActivo === defaultConfig.provider ? defaultConfig.model : "streaming",
+      modelo: modeloActivo || (proveedorActivo === defaultConfig.provider ? defaultConfig.model : "streaming"),
+      uso: usoFinal,
       elapsedMs: performance.now() - startTime,
     });
   } catch (err) {

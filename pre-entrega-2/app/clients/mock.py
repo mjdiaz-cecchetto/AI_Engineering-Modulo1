@@ -38,6 +38,11 @@ class ClienteMock(ClienteLLM):
 
     async def generar_stream(self, solicitud: SolicitudLLM) -> AsyncIterator[str]:
         texto = self._construir_texto(solicitud)
+        self.ultimo_modelo = solicitud.model or self._modelo
+        self.ultimo_uso = UsoTokens(
+            input_tokens=sum(len(m.content.split()) for m in solicitud.messages),
+            output_tokens=len(texto.split()),
+        )
         palabras = texto.split(" ")
         for i, palabra in enumerate(palabras):
             await asyncio.sleep(0.04)

@@ -91,9 +91,17 @@ class ClienteAnthropic(ClienteLLM):
 
     async def generar_stream(self, solicitud: SolicitudLLM) -> AsyncIterator[str]:
         params = self._preparar_parametros(solicitud)
+        self.ultimo_uso = None
+        self.ultimo_modelo = params["model"]
         try:
             async with self._client.messages.stream(**params) as stream:
                 async for texto in stream.text_stream:
                     yield texto
+                final_msg = await stream.get_final_message()
+                self.ultimo_modelo = final_msg.model
+                self.ultimo_uso = UsoTokens(
+                    input_tokens=final_msg.usage.input_tokens,
+                    output_tokens=final_msg.usage.output_tokens,
+                )
         except anthropic.APIError as exc:
             raise self._traducir_error(exc) from exc
